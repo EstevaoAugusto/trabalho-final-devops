@@ -70,21 +70,35 @@ jobs:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Checkout do código
         uses: actions/checkout@v4
 
-      - name: Validar manifestos Kubernetes
+      - name: Validar manifestos Kubernetes (Kubeconform)
         run: |
-          kubectl apply --dry-run=client --validate=false -f k8s/deployment.yaml
-          kubectl apply --dry-run=client --validate=false -f k8s/service.yaml
+          wget -q https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz
+          tar xf kubeconform-linux-amd64.tar.gz
+          sudo mv kubeconform /usr/local/bin/
+          kubeconform -summary -output text k8s/
 
-      - name: Instalar CLI do HashiCorp Nomad
+      - name: Login no GHCR para o agente Nomad
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Validar e executar job no HashiCorp Nomad
         run: |
           wget -q https://releases.hashicorp.com/nomad/1.9.3/nomad_1.9.3_linux_amd64.zip
           unzip -q nomad_1.9.3_linux_amd64.zip
           sudo mv nomad /usr/local/bin/
-
-      - name: Validar job do Nomad
-        run: nomad job validate nomad/ecommerce-service.nomad.hcl
+          sudo nomad agent -dev > /tmp/nomad.log 2>&1 &
+          sleep 5
+          nomad job validate nomad/ecommerce-service.nomad.hcl
+          nomad job run -detach nomad/ecommerce-service.nomad.hcl
+          nomad job status ecommerce-service
 
