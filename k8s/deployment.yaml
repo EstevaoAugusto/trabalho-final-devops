@@ -16,8 +16,8 @@ spec:
     spec:
       containers:
         - name: ecommerce-service
-          image: ghcr.io/jotapemoura/ecommerce-service:latest
-          imagePullPolicy: Always
+          image: ghcr.io/estevaoaugusto/ecommerce-service:latest
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
           env:
